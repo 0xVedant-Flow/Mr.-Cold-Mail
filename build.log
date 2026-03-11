@@ -1,0 +1,50 @@
+
+> coldcraft@0.1.0 build
+> next build
+
+  ▲ Next.js 14.2.35
+  - Environments: .env.local
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/20) ...
+   Generating static pages (5/20) 
+   Generating static pages (10/20) 
+   Generating static pages (15/20) 
+ ✓ Generating static pages (20/20)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    51.1 kB         155 kB
+├ ○ /_not-found                          138 B          87.5 kB
+├ ƒ /api/auth/callback                   0 B                0 B
+├ ƒ /api/checkout                        0 B                0 B
+├ ƒ /api/generate/campaign               0 B                0 B
+├ ƒ /api/generate/single                 0 B                0 B
+├ ƒ /api/generate/status/[campaignId]    0 B                0 B
+├ ƒ /api/webhook/stripe                  0 B                0 B
+├ ○ /billing                             3.35 kB        90.7 kB
+├ ○ /campaigns                           2.48 kB         156 kB
+├ ƒ /campaigns/[id]/editor               5.1 kB          158 kB
+├ ○ /campaigns/new                       28.9 kB         174 kB
+├ ○ /dashboard                           3.01 kB         156 kB
+├ ○ /forgot-password                     2.45 kB        98.5 kB
+├ ○ /login                               3.73 kB         157 kB
+├ ○ /settings                            3.25 kB         148 kB
+├ ○ /signup                              4.14 kB         158 kB
+├ ○ /team                                3.38 kB        90.7 kB
+└ ○ /templates                           2.38 kB        89.7 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/117-c86a41b869f6b521.js       31.7 kB
+  ├ chunks/fd9d1056-6922f449a204c2cc.js  53.6 kB
+  └ other shared chunks (total)          1.96 kB
+
+
+ƒ Middleware                             78.2 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
