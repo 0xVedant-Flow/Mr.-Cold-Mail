@@ -1,30 +1,57 @@
 "use client"
-import React, { useState, useCallback } from 'react'
+
+import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, UploadCloud, Download, Lightbulb, Briefcase, Smile, Zap, MessageSquare, Calendar, Monitor, X, Clock } from 'lucide-react'
+import Link from 'next/link'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  Check, 
+  UploadCloud, 
+  Download, 
+  Lightbulb, 
+  Briefcase, 
+  Smile, 
+  Zap, 
+  MessageSquare, 
+  Calendar, 
+  Monitor, 
+  X, 
+  Clock,
+  ArrowRight,
+  ArrowLeft,
+  Loader2,
+  Sparkles
+} from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
 import Papa from 'papaparse'
 import { createClient } from '@/lib/supabase/client'
 import { useAuthStore } from '@/stores/authStore'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 
 export default function NewCampaignWizard() {
   const router = useRouter()
   const { user } = useAuthStore()
   const supabase = createClient()
 
-  const [step, setStep] = useState(1)
-  const [name, setName] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-  const [leads, setLeads] = useState<any[]>([])
+  const [step, setStep] = React.useState(1)
+  const [name, setName] = React.useState('')
+  const [file, setFile] = React.useState<File | null>(null)
+  const [leads, setLeads] = React.useState<any[]>([])
   
-  const [tone, setTone] = useState('Friendly')
-  const [goal, setGoal] = useState('Start Conversation')
-  const [instruction, setInstruction] = useState('')
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [generatedCount, setGeneratedCount] = useState(0)
+  const [tone, setTone] = React.useState('Friendly')
+  const [goal, setGoal] = React.useState('Start Conversation')
+  const [instruction, setInstruction] = React.useState('')
+  const [isGenerating, setIsGenerating] = React.useState(false)
+  const [generatedCount, setGeneratedCount] = React.useState(0)
+  const [generateError, setGenerateError] = React.useState<string | null>(null)
+  const pollRef = React.useRef<ReturnType<typeof setInterval> | null>(null)
+  const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // DROPZONE
-  const onDrop = useCallback((acceptedFiles: File[]) => {
+  const onDrop = React.useCallback((acceptedFiles: File[]) => {
     const uploadedFile = acceptedFiles[0]
     setFile(uploadedFile)
     
@@ -34,12 +61,25 @@ export default function NewCampaignWizard() {
       complete: (results) => setLeads(results.data)
     })
   }, [])
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop, accept: { 'text/csv': ['.csv'] }, maxFiles: 1 })
+
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({ 
+    onDrop, 
+    accept: { 'text/csv': ['.csv'] }, 
+    maxFiles: 1 
+  })
+
+  const stopPolling = () => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+    if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null }
+  }
 
   const handleGenerate = async () => {
     if (!user) return
     setIsGenerating(true)
+    setGenerateError(null)
+    setGeneratedCount(0)
     try {
+      // 1. Create campaign row
       const { data: campaign, error: campaignError } = await supabase
         .from('campaigns')
         .insert({
@@ -54,9 +94,9 @@ export default function NewCampaignWizard() {
         .select()
         .single()
 
-      if (campaignError || !campaign) throw campaignError
+      if (campaignError || !campaign) throw new Error(campaignError?.message || 'Failed to create campaign')
 
-      // Bulk insert leads
+      // 2. Insert leads
       const formattedLeads = leads.map(l => ({
         campaign_id: campaign.id,
         first_name: l.first_name || l.firstName || '',
@@ -73,265 +113,344 @@ export default function NewCampaignWizard() {
         .from('leads')
         .insert(formattedLeads)
 
-      if (leadsError) throw leadsError
+      if (leadsError) throw new Error(leadsError.message)
 
-      // Trigger generation endpoint
+      // 3. Kick off generation (fire-and-forget — backend processes inline)
       fetch('/api/generate/campaign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ campaignId: campaign.id })
-      })
+      }).catch(e => console.error('Generation request error:', e))
 
-      // Poll progress
-      const pollInterval = setInterval(async () => {
+      // 4. Poll for progress every 2 seconds
+      pollRef.current = setInterval(async () => {
         try {
           const res = await fetch(`/api/generate/status/${campaign.id}`)
           if (res.ok) {
             const data = await res.json()
-            setGeneratedCount(data.emails_done)
-            if (data.emails_done >= data.lead_count && data.lead_count > 0) {
-              clearInterval(pollInterval)
+            setGeneratedCount(data.emails_done ?? 0)
+            if (data.status === 'completed') {
+              stopPolling()
               setIsGenerating(false)
               router.push(`/campaigns/${campaign.id}/editor`)
             }
           }
         } catch (e) {
-          console.error(e)
+          console.error('Poll error:', e)
         }
       }, 2000)
 
-    } catch (err) {
-      console.error(err)
+      // 5. Safety timeout — stop after 5 minutes max
+      timeoutRef.current = setTimeout(() => {
+        stopPolling()
+        setIsGenerating(false)
+        setGenerateError('Generation timed out. Please check your campaign or try again.')
+      }, 5 * 60 * 1000)
+
+    } catch (err: unknown) {
+      console.error('handleGenerate error:', err)
+      const msg = err instanceof Error ? err.message : 'Something went wrong'
+      setGenerateError(msg)
       setIsGenerating(false)
-      alert('Failed to launch campaign')
     }
   }
 
   return (
-    <div className="flex flex-col items-center max-w-2xl mx-auto py-8">
+    <div className="max-w-3xl mx-auto pb-12">
+      {/* HEADER */}
+      <div className="mb-12">
+        <Link href="/campaigns" className="inline-flex items-center gap-2 text-gray-500 hover:text-white transition-colors mb-6 group">
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+          Back to campaigns
+        </Link>
+        <h2 className="text-3xl font-heading font-bold text-white tracking-tight">Create New Campaign</h2>
+        <p className="text-gray-500 mt-2">Personalized AI outreach at scale. Just 3 simple steps.</p>
+      </div>
+
       {/* STEP PROGRESS */}
-      <div className="w-full mb-10 flex items-center justify-center gap-0">
-        {[1, 2, 3].map((s, i) => (
-          <React.Fragment key={s}>
-            <div className="flex flex-col items-center relative z-10">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
-                step > s ? 'bg-green-500 text-white' : step === s ? 'bg-blue-500 text-white' : 'bg-white border-2 border-gray-200 text-gray-400'
-              }`}>
-                {step > s ? <Check className="w-4 h-4" /> : s}
-              </div>
-              <span className={`text-xs mt-1 absolute top-9 whitespace-nowrap ${step === s ? 'text-gray-900 font-semibold' : 'text-gray-400'}`}>
-                {s === 1 ? 'Campaign Setup' : s === 2 ? 'Upload Leads' : 'AI Settings'}
-              </span>
-            </div>
-            {i < 2 && (
-              <div className={`flex-1 h-0.5 transition-colors -mx-4 z-0 ${step > s ? 'bg-blue-500' : 'bg-gray-200'}`} />
-            )}
-          </React.Fragment>
+      <div className="flex items-center gap-4 mb-10">
+        {[1, 2, 3].map((s) => (
+          <div key={s} className="flex-1">
+            <div className={`h-1 rounded-full mb-3 transition-colors duration-300 ${
+              step >= s ? 'bg-blue-600' : 'bg-white/5'
+            }`} />
+            <span className={`text-xs font-bold uppercase tracking-wider ${
+              step === s ? 'text-white' : 'text-gray-600'
+            }`}>
+              Step {s}
+            </span>
+          </div>
         ))}
       </div>
 
-      <div className="w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-12 mt-4">
-        
-        {/* STEP 1 */}
-        {step === 1 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <div className="text-xs text-blue-500 uppercase tracking-widest font-semibold">STEP 1 OF 3</div>
-            <h2 className="font-heading text-[28px] font-bold text-gray-900 mt-2">Name your campaign</h2>
-            <p className="text-gray-500 text-base mt-2">Be descriptive — include the audience segment and date.</p>
-            
-            <input 
-              value={name} onChange={e => setName(e.target.value)}
-              placeholder="e.g. Series A Fintech Founders — March 2026" 
-              className="mt-8 w-full h-14 text-lg rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:ring-0 px-4 outline-none transition" 
-              maxLength={80}
-            />
-            <div className="text-right text-xs text-gray-400 mt-1.5">{name.length} / 80</div>
-
-            <div className="mt-6 bg-amber-50 border-l-[3px] border-amber-400 rounded-lg p-4 flex items-start gap-2">
-              <Lightbulb className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm text-amber-800 font-medium">Good: &apos;YC Batch W25 Founders — March&apos;</p>
-                <p className="text-xs text-amber-600 mt-0.5">Avoid: &apos;leads1&apos; or &apos;new campaign&apos;</p>
-              </div>
-            </div>
-
-            <div className="mt-8 flex justify-end">
-              <button 
-                disabled={!name.trim()} 
-                onClick={() => setStep(2)}
-                className="bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg h-11 px-6 flex items-center transition disabled:opacity-50"
-              >
-                Continue &rarr;
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2 */}
-        {step === 2 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <h2 className="font-heading text-[28px] font-bold text-gray-900">Upload your leads</h2>
-            <p className="text-gray-500 text-base mt-2">We&apos;ll process each row and generate an email for every lead.</p>
-
-            {!file ? (
-              <>
-                <div {...getRootProps()} className={`mt-8 w-full h-52 rounded-xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all ${isDragActive ? 'border-blue-500 bg-blue-100' : 'border-blue-300 bg-blue-50/50 hover:bg-blue-50 hover:border-blue-400'}`}>
-                  <input {...getInputProps()} />
-                  {isDragActive ? (
-                    <p className="text-blue-600 font-bold text-lg">Drop it here!</p>
-                  ) : (
-                    <>
-                      <UploadCloud className="w-12 h-12 text-blue-400 mb-3" />
-                      <p className="text-base font-semibold text-gray-700">Drag & drop your CSV file here</p>
-                      <p className="text-gray-400 text-sm mt-1">or</p>
-                      <p className="text-blue-500 text-sm underline cursor-pointer">Browse Files</p>
-                      <p className="text-xs text-gray-400 mt-3">.csv files only • Max 5MB</p>
-                    </>
-                  )}
-                </div>
-                
-                <a href="#" className="mt-3 flex items-center gap-1.5 text-blue-500 text-sm hover:underline w-fit">
-                  <Download className="w-3.5 h-3.5" /> Download CSV Template
-                </a>
-
-                <div className="mt-6 bg-gray-50 border border-gray-200 rounded-xl p-5">
-                  <p className="text-sm font-semibold text-gray-700">Required columns:</p>
-                  <div className="mt-2 flex gap-2 flex-wrap">
-                    {['first_name', 'email', 'company', 'role'].map(c => <span key={c} className="bg-gray-800 text-gray-100 text-xs font-mono px-2.5 py-1 rounded-md">{c}</span>)}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={step}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+          transition={{ duration: 0.3 }}
+        >
+          <Card className="bg-[#1F2937] border-white/5 overflow-hidden">
+            <CardContent className="p-8 md:p-12">
+              
+              {/* STEP 1: NAME */}
+              {step === 1 && (
+                <div className="space-y-8">
+                  <div>
+                    <span className="text-xs font-bold text-blue-500 uppercase tracking-[0.2em] mb-3 block">Basics</span>
+                    <h3 className="text-2xl font-heading font-bold text-white leading-tight">Name your outreach campaign</h3>
+                    <p className="text-gray-500 mt-2">Choose a name that reflects your target audience.</p>
                   </div>
-                  <p className="text-sm font-semibold text-gray-700 mt-3">Optional:</p>
-                  <div className="mt-2 flex gap-2 flex-wrap">
-                    {['website', 'linkedin_url'].map(c => <span key={c} className="bg-gray-400 text-white text-xs font-mono px-2.5 py-1 rounded-md">{c}</span>)}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="mt-8">
-                <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Check className="w-5 h-5 text-green-500" />
-                    <span className="text-sm font-semibold text-green-800">{file.name} — {leads.length} leads detected</span>
-                  </div>
-                  <button onClick={() => setFile(null)} className="text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /></button>
-                </div>
-                
-                {leads.length > 0 && (
-                  <div className="mt-4 bg-white border border-gray-200 rounded-xl overflow-hidden text-sm">
-                    <div className="grid grid-cols-5 bg-gray-50 px-4 py-2 font-semibold text-gray-600 border-b">
-                      <div>#</div><div>First Name</div><div className="col-span-2">Email</div><div>Company</div>
-                    </div>
-                    {leads.slice(0, 5).map((l, i) => (
-                      <div key={i} className="grid grid-cols-5 px-4 py-2 border-b last:border-0 text-gray-600">
-                         <div>{i+1}</div><div>{l.first_name || l.firstName || '-'}</div><div className="col-span-2 truncate">{l.email}</div><div className="truncate">{l.company}</div>
+                  
+                  <div className="space-y-4">
+                    <Input 
+                      value={name} 
+                      onChange={e => setName(e.target.value)}
+                      placeholder="e.g. Fintech CEOs — Q2 Outreach" 
+                      className="h-14 text-lg bg-white/5 border-white/5 focus-visible:ring-blue-500/50 text-white" 
+                      maxLength={80}
+                    />
+                    <div className="flex justify-between items-center text-xs">
+                      <div className="flex items-center gap-2 text-blue-400 bg-blue-400/10 px-3 py-1.5 rounded-full">
+                        <Lightbulb size={12} />
+                        <span>Try including specific segment & date</span>
                       </div>
-                    ))}
-                    {leads.length > 5 && (
-                      <div className="text-gray-400 text-sm text-center py-3 bg-gray-50">...and {leads.length - 5} more leads</div>
-                    )}
+                      <span className="text-gray-500 font-mono">{name.length}/80</span>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
 
-            <div className="mt-8 flex justify-between">
-              <button onClick={() => setStep(1)} className="bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-lg h-11 px-6 font-semibold transition">&larr; Back</button>
-              <button disabled={!file} onClick={() => setStep(3)} className="bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg h-11 px-6 transition disabled:opacity-50">Continue &rarr;</button>
-            </div>
-          </div>
-        )}
+                  <div className="pt-6 flex justify-end">
+                    <Button 
+                      disabled={!name.trim()} 
+                      onClick={() => setStep(2)}
+                      className="bg-blue-600 hover:bg-blue-500 text-white px-8 h-12 font-bold rounded-xl"
+                    >
+                      Next: Upload Leads
+                      <ArrowRight className="ml-2 w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
 
-        {/* STEP 3 */}
-        {step === 3 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            <h2 className="font-heading text-[28px] font-bold text-gray-900">Configure AI behavior</h2>
-            <p className="text-gray-500 text-base mt-2">These settings apply to all emails in this campaign.</p>
+              {/* STEP 2: UPLOAD */}
+              {step === 2 && (
+                <div className="space-y-8">
+                  <div>
+                    <span className="text-xs font-bold text-blue-500 uppercase tracking-[0.2em] mb-3 block">Data</span>
+                    <h3 className="text-2xl font-heading font-bold text-white leading-tight">Import your leads</h3>
+                    <p className="text-gray-500 mt-2">Upload a CSV file. We'll extract first name, email, and company.</p>
+                  </div>
 
-            {/* TONE */}
-            <div className="mt-8">
-              <label className="block text-sm font-semibold text-gray-700 mb-3">Email tone</label>
-              <div className="grid grid-cols-3 gap-3 w-full">
-                {[
-                  { id: 'Professional', icon: Briefcase, desc: 'Formal and business-focused' },
-                  { id: 'Friendly', icon: Smile, desc: 'Warm, conversational' },
-                  { id: 'Direct', icon: Zap, desc: 'Short and to the point' }
-                ].map(t => (
-                  <div key={t.id} onClick={() => setTone(t.id)} className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all ${tone === t.id ? 'border-blue-500 bg-blue-50/50 block' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
-                     {tone === t.id && <Check className="w-4 h-4 text-blue-500 absolute top-3 right-3" />}
-                     <t.icon className={`w-6 h-6 mb-2 ${tone === t.id ? 'text-blue-500' : 'text-gray-500'}`} />
-                     <div className="text-sm font-bold text-gray-900">{t.id}</div>
-                     <div className="text-xs text-gray-500 mt-0.5 leading-tight">{t.desc}</div>
-                   </div>
-                ))}
-              </div>
-            </div>
+                  {!file ? (
+                    <div {...getRootProps()} className={`w-full py-16 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
+                      isDragActive ? 'border-blue-500 bg-blue-500/5' : 'border-white/10 bg-white/5 hover:border-white/20'
+                    }`}>
+                      <input {...getInputProps()} />
+                      <div className="flex flex-col items-center text-center">
+                        <div className="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-500 mb-6">
+                          <UploadCloud size={32} />
+                        </div>
+                        <p className="text-lg font-bold text-white">Click or drag CSV here</p>
+                        <p className="text-sm text-gray-500 mt-2 max-w-xs px-6">Maximum file size 5MB. Column headers should be descriptive.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      <div className="bg-green-500/10 border border-green-500/20 rounded-2xl p-6 flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center text-green-500">
+                            <Check size={24} />
+                          </div>
+                          <div>
+                            <p className="font-bold text-white">{file.name}</p>
+                            <p className="text-sm text-green-500 font-medium">{leads.length} leads successfully detected</p>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="icon" onClick={() => setFile(null)} className="text-gray-500 hover:text-white">
+                          <X size={20} />
+                        </Button>
+                      </div>
 
-            {/* GOAL */}
-            <div className="mt-6">
-              <label className="block text-sm font-semibold text-gray-700 mb-3">Email goal</label>
-              <div className="grid grid-cols-3 gap-3 w-full">
-                {[
-                  { id: 'Book a Call', icon: Calendar, title: 'BOOK A CALL', desc: 'Schedule a meeting' },
-                  { id: 'Start Conversation', icon: MessageSquare, title: 'START CONVERSATION', desc: 'Get a reply' },
-                  { id: 'Request Demo', icon: Monitor, title: 'REQUEST DEMO', desc: 'Show the product' }
-                ].map(g => (
-                  <div key={g.id} onClick={() => setGoal(g.id)} className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all ${goal === g.id ? 'border-blue-500 bg-blue-50/50 block' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
-                     {goal === g.id && <Check className="w-4 h-4 text-blue-500 absolute top-3 right-3" />}
-                     <div className="text-xs font-bold text-gray-900 leading-tight">{g.title}</div>
-                     <div className="text-[11px] text-gray-500 mt-1 leading-tight">{g.desc}</div>
-                   </div>
-                ))}
-              </div>
-            </div>
+                      {leads.length > 0 && (
+                        <div className="rounded-xl border border-white/5 overflow-hidden">
+                          <div className="bg-white/5 px-4 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Preview (Top 3)</div>
+                          <div className="divide-y divide-white/5">
+                            {leads.slice(0, 3).map((l, i) => (
+                              <div key={i} className="px-4 py-3 text-sm grid grid-cols-3 gap-4">
+                                <span className="text-white font-medium truncate">{l.first_name || l.firstName || '—'}</span>
+                                <span className="text-gray-400 truncate">{l.email}</span>
+                                <span className="text-gray-500 truncate text-right">{l.company || '—'}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-            {/* CUSTOM INSTRUCTION */}
-            <div className="mt-6">
-              <div className="flex items-baseline gap-2 mb-1.5">
-                <label className="text-sm font-semibold text-gray-700">Your offer</label>
-                <span className="text-xs text-blue-600">Helps AI write more relevant emails</span>
-              </div>
-              <textarea 
-                value={instruction} onChange={e => setInstruction(e.target.value)}
-                placeholder="e.g. We help SaaS companies reduce churn by 30% using automated customer health scoring and in-app nudges..."
-                className="w-full h-24 rounded-xl border border-gray-200 p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none transition"
-                maxLength={300}
-              />
-              <div className="text-right text-xs text-gray-400 mt-1">{instruction.length} / 300</div>
-            </div>
+                  <div className="pt-6 flex justify-between gap-4">
+                    <Button variant="ghost" onClick={() => setStep(1)} className="text-gray-400 hover:text-white hover:bg-white/5 px-8 h-12 font-bold">
+                      Back
+                    </Button>
+                    <Button 
+                      disabled={!file} 
+                      onClick={() => setStep(3)}
+                      className="bg-blue-600 hover:bg-blue-500 text-white px-8 h-12 font-bold rounded-xl"
+                    >
+                      Next: AI Settings
+                      <ArrowRight className="ml-2 w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
 
-            <div className="mt-6 bg-gray-50 border border-gray-200 rounded-xl p-4">
-              <div className="text-xs text-gray-500 uppercase tracking-wide font-semibold">Ready to generate:</div>
-              <div className="text-base font-bold text-gray-900 mt-1">{leads.length || 0} leads &times; {tone} tone &times; {goal}</div>
-              <div className="flex items-center gap-1.5 mt-2">
-                <Clock className="w-3.5 h-3.5 text-green-500" />
-                <span className="text-sm text-green-600 font-medium">Estimated: ~{Math.ceil((leads.length || 0) * 2)} seconds</span>
-              </div>
-            </div>
+              {/* STEP 3: AI CONFIG */}
+              {step === 3 && (
+                <div className="space-y-10">
+                  <div>
+                    <span className="text-xs font-bold text-blue-500 uppercase tracking-[0.2em] mb-3 block">Intelligence</span>
+                    <h3 className="text-2xl font-heading font-bold text-white leading-tight">Configure AI Behavior</h3>
+                    <p className="text-gray-500 mt-2">Define how the AI should engage with your leads.</p>
+                  </div>
 
-            <div className="mt-8 flex justify-between gap-4">
-              <button disabled={isGenerating} onClick={() => setStep(2)} className="bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-lg h-12 px-6 font-semibold transition">&larr; Back</button>
-              <button disabled={isGenerating} onClick={handleGenerate} className="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-lg h-12 shadow shadow-blue-500/20 text-base transition disabled:opacity-50">🚀 Generate Emails</button>
-            </div>
-          </div>
-        )}
-      </div>
+                  <div className="grid md:grid-cols-2 gap-10">
+                    <div className="space-y-6">
+                      <div className="space-y-4">
+                        <label className="text-sm font-bold text-gray-300 ml-1">Outreach Tone</label>
+                        <div className="grid grid-cols-1 gap-3">
+                          {[
+                            { id: 'Friendly', icon: Smile, desc: 'Conversational and warm' },
+                            { id: 'Professional', icon: Briefcase, desc: 'Formal and business focus' },
+                            { id: 'Direct', icon: Zap, desc: 'Short, impactful messages' }
+                          ].map(t => (
+                            <div 
+                              key={t.id} 
+                              onClick={() => setTone(t.id)}
+                              className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-center gap-4 ${
+                                tone === t.id ? 'border-blue-500 bg-blue-500/10' : 'border-white/5 bg-white/5 hover:border-white/10'
+                              }`}
+                            >
+                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${tone === t.id ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-gray-500'}`}>
+                                <t.icon size={20} />
+                              </div>
+                              <div>
+                                <p className={`font-bold transition-colors ${tone === t.id ? 'text-white' : 'text-gray-400'}`}>{t.id}</p>
+                                <p className="text-xs text-gray-500">{t.desc}</p>
+                              </div>
+                              {tone === t.id && <Check className="ml-auto w-4 h-4 text-blue-500" />}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-8 text-left">
+                       <div className="space-y-4">
+                        <label className="text-sm font-bold text-gray-300 ml-1">Email Goal</label>
+                        <div className="grid grid-cols-1 gap-3">
+                            {[
+                              { id: 'Start Conversation', icon: MessageSquare, desc: 'Get a quick reply' },
+                              { id: 'Book a Call', icon: Calendar, desc: 'Schedule a meeting' },
+                              { id: 'Request Demo', icon: Monitor, desc: 'Showcase product' }
+                            ].map(g => (
+                              <div 
+                                key={g.id} 
+                                onClick={() => setGoal(g.id)}
+                                className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-center gap-4 ${
+                                  goal === g.id ? 'border-blue-500 bg-blue-500/10' : 'border-white/5 bg-white/5 hover:border-white/10'
+                                }`}
+                              >
+                                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${goal === g.id ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-gray-500'}`}>
+                                  <g.icon size={20} />
+                                </div>
+                                <p className={`font-bold transition-colors ${goal === g.id ? 'text-white' : 'text-gray-400'}`}>{g.id}</p>
+                                {goal === g.id && <Check className="ml-auto w-4 h-4 text-blue-500" />}
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="flex justify-between items-center ml-1">
+                          <label className="text-sm font-bold text-gray-300">Your Offer Context</label>
+                          <span className="text-[10px] uppercase font-bold text-blue-500 tracking-tighter">Optional</span>
+                        </div>
+                        <Textarea 
+                          value={instruction} 
+                          onChange={e => setInstruction(e.target.value)}
+                          placeholder="Describe your value prop briefly..."
+                          className="h-32 bg-white/5 border-white/5 text-white placeholder:text-gray-700 focus-visible:ring-blue-500/50 resize-none"
+                          maxLength={300}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-8 border-t border-white/5 flex justify-between gap-4">
+                    <Button variant="ghost" onClick={() => setStep(2)} className="text-gray-400 hover:text-white hover:bg-white/5 px-8 h-12 font-bold">
+                      Back
+                    </Button>
+                    <Button 
+                      disabled={isGenerating} 
+                      onClick={handleGenerate}
+                      className="bg-blue-600 hover:bg-blue-500 text-white flex-1 h-12 font-bold rounded-xl shadow-lg shadow-blue-600/20"
+                    >
+                      🚀 Launch & Generate Emails
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
+
+      {/* ERROR TOAST */}
+      {generateError && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-900/90 border border-red-500/40 text-white rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-4 max-w-md w-full backdrop-blur-md">
+          <span className="text-sm flex-1">{generateError}</span>
+          <button onClick={() => setGenerateError(null)} className="text-red-300 hover:text-white flex-shrink-0">
+            <X size={18} />
+          </button>
+        </div>
+      )}
 
       {/* GENERATING OVERLAY */}
       {isGenerating && (
-        <div className="fixed inset-0 bg-navy-900/80 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl p-12 w-[480px] text-center animate-in zoom-in-95 duration-200">
-            <div className="w-14 h-14 mx-auto border-4 border-blue-100 border-t-blue-500 rounded-full animate-spin"></div>
-            <h3 className="font-heading text-[22px] font-bold text-gray-900 mt-6">Generating your emails...</h3>
-            <div className="mt-4 flex items-baseline justify-center gap-2">
-              <span className="text-5xl font-extrabold text-blue-600 font-heading">{generatedCount}</span>
-              <span className="text-xl text-gray-400"> / {leads.length || 0} emails done</span>
+        <div className="fixed inset-0 bg-[#0B0F1A]/90 backdrop-blur-xl flex items-center justify-center z-50 p-6">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-lg bg-[#1F2937] border border-white/10 rounded-3xl p-10 md:p-16 text-center shadow-2xl overflow-hidden relative"
+          >
+            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-600 animate-pulse" />
+            
+            <div className="w-20 h-20 mx-auto rounded-3xl bg-blue-500/10 flex items-center justify-center text-blue-500 mb-10 border border-blue-500/20">
+               <Loader2 className="w-10 h-10 animate-spin" />
             </div>
-            <div className="mt-4 w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-               <div className="h-full bg-blue-500 transition-all duration-500" style={{ width: `${(generatedCount / Math.max(leads.length, 1)) * 100}%` }}></div>
+
+            <h3 className="text-3xl font-heading font-bold text-white mb-2">Generating Outreach</h3>
+            <p className="text-gray-400 mb-10">AI is researching each company and writing personalized emails...</p>
+
+            <div className="space-y-6">
+              <div className="flex justify-between items-end mb-2">
+                <div className="text-left">
+                  <span className="text-4xl font-heading font-extrabold text-white">{generatedCount}</span>
+                  <span className="text-gray-500 text-lg ml-2">/ {leads.length}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-bold text-gray-400 uppercase tracking-[0.2em]">{Math.round((generatedCount / leads.length) * 100)}%</span>
+                </div>
+              </div>
+              <Progress value={(generatedCount / leads.length) * 100} className="h-2 bg-white/5" />
             </div>
-            <div className="mt-4 text-sm text-gray-400 italic">📡 Scraping websites & processing context...</div>
-            <div className="text-xs text-gray-400 mt-2">~{Math.max(0, Math.ceil(leads.length * 2) - generatedCount * 2)} seconds remaining</div>
-            <button className="mt-8 text-gray-400 text-sm underline hover:text-gray-600">Please Wait</button>
-          </div>
+
+            <div className="mt-12 p-4 bg-white/5 rounded-2xl flex items-center justify-center gap-3">
+              <Sparkles size={16} className="text-blue-400 animate-pulse" />
+              <p className="text-xs text-gray-400 font-medium tracking-wide">Powered by GPT-4o mini &amp; Firecrawl</p>
+            </div>
+          </motion.div>
         </div>
       )}
     </div>

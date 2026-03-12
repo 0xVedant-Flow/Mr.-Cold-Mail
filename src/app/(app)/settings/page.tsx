@@ -1,194 +1,373 @@
 "use client"
-import React, { useState, useEffect } from 'react'
-import { Camera, Lock, Loader2 } from 'lucide-react'
+
+import * as React from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  Camera, 
+  Lock, 
+  Loader2, 
+  User as UserIcon, 
+  Bell, 
+  Shield, 
+  Mail,
+  Building,
+  Save,
+  CheckCircle2,
+  Sparkles,
+  Info,
+  Briefcase
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Switch } from '@/components/ui/switch'
 
 export default function SettingsPage() {
-  const { user } = useAuthStore()
+  const { user, profile, setProfile } = useAuthStore()
   const addToast = useToastStore(state => state.addToast)
   const supabase = createClient()
 
-  const [activeTab, setActiveTab] = useState('Profile')
-  const [offer, setOffer] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const [offer, setOffer] = React.useState('')
+  const [fullName, setFullName] = React.useState('')
+  const [companyName, setCompanyName] = React.useState('')
+  const [roleTitle, setRoleTitle] = React.useState('')
+  const [loading, setLoading] = React.useState(true)
+  const [saving, setSaving] = React.useState(false)
+  const [savingProfile, setSavingProfile] = React.useState(false)
+  const [newPassword, setNewPassword] = React.useState('')
+  const [changingPassword, setChangingPassword] = React.useState(false)
 
-  // For Personal Info
-  const [fullName, setFullName] = useState('')
-
-  useEffect(() => {
+  React.useEffect(() => {
     const fetchProfile = async () => {
       if (!user) return
-      const { data, error } = await supabase
-        .from('users')
+      const { data } = await supabase
+        .from('profiles')
         .select('*')
         .eq('id', user.id)
         .single()
       
       if (data) {
-        setOffer(data.offer || '')
-        setFullName(user.name || '')
+        setOffer(data.offer_text || '')
+        setFullName(data.full_name || '')
+        setCompanyName(data.company_name || '')
+        setRoleTitle(data.role_title || '')
+        setProfile(data)
       }
       setLoading(false)
     }
     fetchProfile()
-  }, [user, supabase])
+  }, [user])
 
   const handleSaveOffer = async () => {
     if (!user) return
     setSaving(true)
     const { error } = await supabase
-      .from('users')
-      .update({ offer })
+      .from('profiles')
+      .update({ offer_text: offer })
       .eq('id', user.id)
       
     setSaving(false)
     if (error) {
-      addToast('error', 'Failed to save offer')
+      addToast('error', 'Failed to save offer context')
     } else {
-      addToast('success', 'Offer saved successfully')
+      addToast('success', 'AI context saved successfully')
     }
   }
 
   const handleSaveProfile = async () => {
-    // Note: just simulating saving profile logic for now, though you can update custom metadata in auth or users table
-    addToast('success', 'Profile updated successfully')
+    if (!user) return
+    setSavingProfile(true)
+    const { error } = await supabase
+      .from('profiles')
+      .update({ full_name: fullName, company_name: companyName, role_title: roleTitle })
+      .eq('id', user.id)
+
+    setSavingProfile(false)
+    if (error) {
+      addToast('error', 'Failed to save profile')
+    } else {
+      addToast('success', 'Profile updated successfully')
+    }
+  }
+
+  const handleChangePassword = async () => {
+    if (!newPassword || newPassword.length < 8) {
+      addToast('error', 'Password must be at least 8 characters')
+      return
+    }
+    setChangingPassword(true)
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    setChangingPassword(false)
+    if (error) {
+      addToast('error', error.message)
+    } else {
+      addToast('success', 'Password changed successfully')
+      setNewPassword('')
+    }
   }
 
   if (loading) {
-    return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-blue-500 animate-spin" /></div>
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-4">
+        <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
+        <p className="text-gray-500 font-medium">Loading settings...</p>
+      </div>
+    )
   }
 
+  const initials = fullName
+    ? fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+    : (user?.email?.[0] ?? 'U').toUpperCase()
+
   return (
-    <div className="max-w-[640px] mx-auto py-4">
-      <div className="flex gap-1 border-b border-gray-200 mb-8 overflow-x-auto">
-        {['Profile', 'Account', 'Notifications'].map(tab => (
-          <button 
-            key={tab} 
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-3 text-sm font-medium cursor-pointer transition whitespace-nowrap ${
-              activeTab === tab 
-                ? 'text-blue-600 border-b-2 border-blue-500 -mb-px' 
-                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50/50'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+    <div className="max-w-4xl mx-auto pb-20">
+      <div className="mb-10">
+        <h2 className="text-3xl font-heading font-bold text-white tracking-tight">Settings</h2>
+        <p className="text-gray-500 mt-2">Manage your profile, company context, and preferences.</p>
       </div>
 
-      {activeTab === 'Profile' && (
-        <div className="animate-in fade-in duration-300">
-          {/* Avatar Card */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6 mb-5 flex items-center gap-5 shadow-sm">
-            <div className="w-16 h-16 rounded-full bg-blue-500 text-white text-xl font-bold font-heading flex items-center justify-center relative group overflow-hidden">
-              {user?.initials || 'U'}
-              <div className="absolute inset-0 bg-black/40 items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer flex">
-                <Camera className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <div className="flex-1">
-              <h4 className="text-[15px] font-semibold text-gray-900 leading-none">Profile Photo</h4>
-              <p className="text-xs text-gray-400 mt-1">JPG, PNG up to 2MB</p>
-            </div>
-            <div className="flex flex-col items-center gap-2">
-              <button className="h-8 px-4 border border-gray-200 text-gray-700 hover:bg-gray-50 rounded text-sm font-semibold transition">Upload Photo</button>
-              <button className="text-[11px] font-semibold text-gray-400 hover:text-red-500 underline uppercase tracking-wider">Remove</button>
-            </div>
-          </div>
+      <Tabs defaultValue="profile" className="w-full">
+        <TabsList className="bg-white/5 border border-white/5 p-1 h-12 rounded-xl mb-10 overflow-x-auto inline-flex whitespace-nowrap">
+          <TabsTrigger value="profile" className="px-6 rounded-lg data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+            <UserIcon className="w-4 h-4 mr-2" />
+            Profile
+          </TabsTrigger>
+          <TabsTrigger value="ai-context" className="px-6 rounded-lg data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+            <Sparkles className="w-4 h-4 mr-2" />
+            AI Context
+          </TabsTrigger>
+          <TabsTrigger value="security" className="px-6 rounded-lg data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+            <Shield className="w-4 h-4 mr-2" />
+            Security
+          </TabsTrigger>
+          <TabsTrigger value="notifications" className="px-6 rounded-lg data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+            <Bell className="w-4 h-4 mr-2" />
+            Notifications
+          </TabsTrigger>
+        </TabsList>
 
-          {/* Personal Info Card */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6 mb-5 shadow-sm">
-            <h3 className="text-lg font-bold text-gray-900 font-heading mb-6">Personal Information</h3>
-            
-            <div className="grid grid-cols-2 gap-5 mb-5">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Full Name</label>
-                <input value={fullName} onChange={e => setFullName(e.target.value)} className="w-full h-10 border border-gray-200 rounded-lg px-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Company Name</label>
-                <input defaultValue="GrowthLab Inc" className="w-full h-10 border border-gray-200 rounded-lg px-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" />
-              </div>
-            </div>
+        <AnimatePresence mode="wait">
+          {/* PROFILE TAB */}
+          <TabsContent value="profile" className="space-y-6">
+            <Card className="bg-[#1F2937] border-white/5">
+              <CardHeader className="pb-8">
+                <CardTitle className="text-xl font-heading font-bold text-white">Public Profile</CardTitle>
+                <CardDescription className="text-gray-500 font-medium">This is how you'll be identified in the system.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-8">
+                <div className="flex flex-col md:flex-row items-center gap-8 p-6 rounded-2xl bg-white/5 border border-white/5">
+                  <div className="relative group">
+                    <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-3xl font-bold text-white shadow-xl shadow-blue-600/20">
+                      {profile?.avatar_url ? (
+                        <img src={profile.avatar_url} alt="Avatar" className="w-full h-full rounded-3xl object-cover" />
+                      ) : (
+                        initials
+                      )}
+                    </div>
+                    <button className="absolute inset-0 bg-black/60 rounded-3xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Camera className="w-6 h-6 text-white" />
+                    </button>
+                  </div>
+                  <div className="flex-1 text-center md:text-left">
+                    <h4 className="text-lg font-bold text-white mb-1">Your Avatar</h4>
+                    <p className="text-sm text-gray-500 mb-4 font-medium">Upload a professional headshot. Square, min 400x400px.</p>
+                    <div className="flex items-center gap-3 justify-center md:justify-start">
+                      <Button className="bg-white text-black hover:bg-gray-200 font-bold h-9" disabled>Upload Photo</Button>
+                    </div>
+                  </div>
+                </div>
 
-            <div className="mb-5">
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Work Email</label>
-              <div className="relative">
-                <input readOnly defaultValue={user?.email} className="w-full h-10 border border-gray-200 bg-gray-50 rounded-lg pl-3 pr-10 text-gray-500 cursor-not-allowed outline-none" />
-                <span title="Contact support to change" className="absolute right-3 top-1/2 -translate-y-1/2 cursor-help">
-                  <Lock className="w-4 h-4 text-gray-400" />
-                </span>
-              </div>
-            </div>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-gray-300 ml-1">Full Name</label>
+                    <div className="relative">
+                      <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                      <Input 
+                        value={fullName} 
+                        onChange={e => setFullName(e.target.value)}
+                        placeholder="Alex Johnson"
+                        className="pl-10 h-11 bg-white/5 border-white/5 text-white" 
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-gray-300 ml-1">Company Name</label>
+                    <div className="relative">
+                      <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                      <Input 
+                        value={companyName} 
+                        onChange={e => setCompanyName(e.target.value)}
+                        placeholder="Acme Corp"
+                        className="pl-10 h-11 bg-white/5 border-white/5 text-white" 
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-gray-300 ml-1">Your Role/Title</label>
+                    <div className="relative">
+                      <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                      <Input 
+                        value={roleTitle} 
+                        onChange={e => setRoleTitle(e.target.value)}
+                        placeholder="Head of Sales"
+                        className="pl-10 h-11 bg-white/5 border-white/5 text-white" 
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-bold text-gray-300 ml-1">Email Address</label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                      <Input 
+                        disabled 
+                        value={user?.email || ''} 
+                        className="pl-10 h-11 bg-white/5 border-white/5 text-gray-500 cursor-not-allowed opacity-70" 
+                      />
+                      <Lock className="absolute right-3 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-600" />
+                    </div>
+                  </div>
+                </div>
 
-            <div className="mb-0">
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Your Role</label>
-              <select defaultValue="Founder/CEO" className="w-full h-10 border border-gray-200 rounded-lg px-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none bg-white">
-                 <option>Founder/CEO</option><option>Head of Sales</option><option>SDR/AE</option><option>Freelancer</option><option>Agency Owner</option>
-              </select>
-            </div>
+                <div className="pt-6 border-t border-white/5 flex justify-end">
+                  <Button 
+                    onClick={handleSaveProfile} 
+                    disabled={savingProfile}
+                    className="bg-blue-600 hover:bg-blue-500 text-white font-bold h-11 px-8"
+                  >
+                    {savingProfile ? <Loader2 className="animate-spin w-4 h-4 mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                    Save Changes
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-            <div className="flex justify-between items-center mt-8 pt-6 border-t border-gray-100">
-               <span className="text-sm font-semibold text-green-600 hidden">✓ Changes saved</span>
-               <div className="flex-1" />
-               <button onClick={handleSaveProfile} className="bg-blue-500 hover:bg-blue-600 text-white shadow shadow-blue-500/20 font-semibold h-10 px-6 rounded-lg transition">Save Changes</button>
-            </div>
-          </div>
+          {/* AI CONTEXT TAB */}
+          <TabsContent value="ai-context" className="space-y-6">
+            <Card className="bg-[#1F2937] border-white/5">
+              <CardHeader className="pb-8">
+                <CardTitle className="text-xl font-heading font-bold text-white flex items-center gap-3">
+                   <Sparkles className="text-blue-500" size={20} />
+                   Core Offering Context
+                </CardTitle>
+                <CardDescription className="text-gray-500 font-medium">This is injected into every AI generation. Be specific about your offer and target audience.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="p-4 bg-blue-600/10 border border-blue-500/20 rounded-xl flex gap-3">
+                   <Info className="w-5 h-5 text-blue-400 shrink-0" />
+                   <p className="text-xs text-blue-400 leading-relaxed">
+                     Describe your value proposition, problem you solve, and unique differentiator. The more specific, the better the emails will be.
+                   </p>
+                </div>
 
-          {/* Your Offer Card */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h3 className="text-lg font-bold text-gray-900 font-heading">Your Offer</h3>
-            <p className="text-[13px] font-medium text-blue-600 mt-1">AI uses this context to write better personalized emails</p>
-            <textarea 
-              value={offer}
-              onChange={(e) => setOffer(e.target.value)}
-              placeholder="e.g. We help SaaS companies reduce churn by 30% using automated customer health scoring and in-app nudges."
-              className="mt-4 w-full h-28 border border-gray-200 rounded-lg p-3 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none transition" 
-              maxLength={500}
-            />
-            <div className="text-right text-[11px] font-medium text-gray-400 mt-1">{offer.length} / 500</div>
-            <div className="flex justify-end mt-4">
-               <button onClick={handleSaveOffer} disabled={saving} className="bg-blue-500 hover:bg-blue-600 disabled:opacity-50 text-white shadow shadow-blue-500/20 font-semibold h-9 px-6 rounded-lg transition">
-                 {saving ? 'Saving...' : 'Save'}
-               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'Notifications' && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm animate-in fade-in duration-300">
-           <h3 className="text-lg font-bold text-gray-900 font-heading mb-6">Email Notifications</h3>
-           <div className="space-y-6">
-              {[
-                { label: 'Campaign completed', sub: 'When all emails in a campaign are generated', active: true },
-                { label: 'Weekly usage summary', sub: 'Your lead usage and email stats', active: true },
-                { label: 'Billing reminders', sub: 'Before your plan renews', active: false },
-                { label: 'Product updates', sub: 'New features and improvements', active: true },
-              ].map((n, i) => (
-                <div key={i} className="flex justify-between items-center group">
-                   <div>
-                     <div className="text-[15px] font-semibold text-gray-900">{n.label}</div>
-                     <div className="text-[13px] font-medium text-gray-500 mt-0.5">{n.sub}</div>
-                   </div>
-                   <div className={`w-10 h-6 shrink-0 rounded-full p-1 cursor-pointer transition-colors ${n.active ? 'bg-blue-500' : 'bg-gray-200'}`}>
-                     <div className={`w-4 h-4 bg-white rounded-full shadow-sm transition-transform ${n.active ? 'translate-x-4' : 'translate-x-0'}`} />
+                <div className="space-y-3">
+                   <Textarea 
+                      value={offer}
+                      onChange={(e) => setOffer(e.target.value)}
+                      placeholder="e.g. We help B2B SaaS companies reduce churn by 30% through AI-personalized onboarding sequences. We work with Series A+ startups..."
+                      className="min-h-[200px] bg-white/5 border-white/10 text-white p-6 rounded-2xl focus-visible:ring-blue-500/30 text-lg leading-relaxed placeholder:text-gray-700 font-body"
+                      maxLength={500}
+                   />
+                   <div className="flex justify-between items-center px-1">
+                      <span className="text-[10px] uppercase font-bold text-gray-600 tracking-widest">{offer.length} / 500 Characters</span>
+                      <Button 
+                        onClick={handleSaveOffer} 
+                        disabled={saving}
+                        className="bg-blue-600 hover:bg-blue-500 h-10 px-8 font-bold shadow-lg shadow-blue-600/20"
+                      >
+                         {saving ? <Loader2 className="animate-spin w-4 h-4" /> : 'Save AI Context'}
+                      </Button>
                    </div>
                 </div>
-              ))}
-           </div>
-           <button className="mt-8 bg-blue-500 hover:bg-blue-600 text-white font-semibold h-10 px-6 rounded-lg transition shadow shadow-blue-500/20">Save Preferences</button>
-        </div>
-      )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-      {activeTab === 'Account' && (
-        <div className="flex items-center justify-center py-20 bg-white border border-gray-200 rounded-xl shadow-sm text-gray-500 text-sm font-semibold">
-           Authentication & Security settings
-        </div>
-      )}
+          {/* NOTIFICATIONS TAB */}
+          <TabsContent value="notifications">
+            <Card className="bg-[#1F2937] border-white/5">
+              <CardHeader>
+                <CardTitle className="text-xl font-heading font-bold text-white">Notification Preferences</CardTitle>
+                <CardDescription className="text-gray-500 font-medium">Control how and when we reach out to you.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-1">
+                {[
+                  { id: 'camp', label: 'Campaign completion', sub: 'Receive an email once AI finishes all personalization.', active: true },
+                  { id: 'usage', label: 'Monthly usage alerts', sub: 'Get notified when you reach 80% and 100% of your credits.', active: true },
+                  { id: 'prod', label: 'Product announcements', sub: 'Occasional emails about new features and templates.', active: false },
+                  { id: 'billing', label: 'Billing & Invoices', sub: 'Auto-forward payment receipts to your work email.', active: true }
+                ].map((item, i) => (
+                  <div key={item.id} className={`flex items-center justify-between py-6 ${i !== 3 ? 'border-b border-white/5' : ''}`}>
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-white">{item.label}</p>
+                      <p className="text-xs text-gray-500 font-medium">{item.sub}</p>
+                    </div>
+                    <Switch defaultChecked={item.active} className="data-[state=checked]:bg-blue-600" />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* SECURITY TAB */}
+          <TabsContent value="security">
+             <Card className="bg-[#1F2937] border-white/5">
+              <CardHeader>
+                <CardTitle className="text-xl font-heading font-bold text-white">Authentication & Security</CardTitle>
+                <CardDescription className="text-gray-500 font-medium">Protect your account and data integrity.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-8">
+                <div className="space-y-4">
+                  <label className="text-sm font-bold text-gray-300">Change Password</label>
+                  <div className="flex gap-4 max-w-md">
+                    <Input
+                      type="password"
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      placeholder="New password (min 8 chars)"
+                      className="h-11 bg-white/5 border-white/5 text-white flex-1"
+                    />
+                    <Button
+                      onClick={handleChangePassword}
+                      disabled={changingPassword}
+                      className="bg-blue-600 hover:bg-blue-500 text-white font-bold h-11 px-6"
+                    >
+                      {changingPassword ? <Loader2 className="animate-spin w-4 h-4" /> : 'Update'}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                   <div className="p-6 rounded-2xl bg-white/5 border border-white/5 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-green-500/10 flex items-center justify-center text-green-500">
+                           <CheckCircle2 size={16} />
+                        </div>
+                        <h4 className="text-sm font-bold text-white">Session Active</h4>
+                      </div>
+                      <p className="text-xs text-gray-500 leading-relaxed font-medium">You are currently authenticated via Supabase Auth.</p>
+                   </div>
+                   <div className="p-6 rounded-2xl bg-white/5 border border-white/5 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-gray-500/10 flex items-center justify-center text-gray-500">
+                           <Lock size={16} />
+                        </div>
+                        <h4 className="text-sm font-bold text-white">Two-factor auth</h4>
+                      </div>
+                      <p className="text-xs text-gray-500 leading-relaxed font-medium">Add an extra layer of security to your account with 2FA.</p>
+                      <Button variant="outline" className="h-9 text-xs border-white/5 bg-white/5 text-gray-400 font-bold w-full" disabled>Coming Soon</Button>
+                   </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </AnimatePresence>
+      </Tabs>
     </div>
   )
 }

@@ -19,6 +19,18 @@ export default function PremiumSaaSLandingPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
 
+  // Stripe Payment Links — pulled from env at build time
+  const STRIPE_LINKS = {
+    pro: {
+      monthly: process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY || '/signup',
+      yearly:  process.env.NEXT_PUBLIC_STRIPE_PRO_YEARLY  || '/signup',
+    },
+    agency: {
+      monthly: process.env.NEXT_PUBLIC_STRIPE_AGENCY_MONTHLY || '/signup',
+      yearly:  process.env.NEXT_PUBLIC_STRIPE_AGENCY_YEARLY  || '/signup',
+    },
+  }
+
   useEffect(() => {
     const handleScroll = () => {
       setIsNavScrolled(window.scrollY > 20);
@@ -432,90 +444,330 @@ export default function PremiumSaaSLandingPage() {
       </section>
 
       {/* PRICING */}
-      <section id="pricing" className="py-24 lg:py-32">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-5xl font-heading font-bold text-white mb-6">Simple, transparent pricing</h2>
-            <p className="text-gray-400 text-lg mb-8">No long-term contracts. Pause or cancel anytime.</p>
-            
-            <div className="inline-flex bg-glass-panel border border-white/10 rounded-full p-1 bg-[#1F2937]">
+      <section id="pricing" className="py-24 lg:py-40 relative overflow-hidden">
+        {/* Background glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[700px] bg-blue-600/10 blur-[150px] rounded-full pointer-events-none" />
+        <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-indigo-600/10 blur-[120px] rounded-full pointer-events-none" />
+        
+        <div className="max-w-7xl mx-auto px-6 lg:px-12 relative z-10">
+          
+          {/* Header */}
+          <div className="text-center max-w-3xl mx-auto mb-6">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold uppercase tracking-wider mb-6">
+              <Sparkles className="w-3.5 h-3.5" />
+              Simple, Risk-Free Pricing
+            </div>
+            <h2 className="text-4xl md:text-6xl font-heading font-extrabold text-white mb-6 tracking-tight leading-[1.05]">
+              Start free.<br />
+              <span className="gradient-text">Upgrade when you love it.</span>
+            </h2>
+            <p className="text-gray-400 text-xl leading-relaxed max-w-2xl mx-auto">
+              Try the full platform with 10 free leads — no credit card, no commitment. 
+              When you're ready to scale, our plans make the decision obvious.
+            </p>
+          </div>
+
+          {/* Trust bar */}
+          <div className="flex flex-wrap justify-center items-center gap-6 md:gap-10 mb-14 text-xs font-semibold text-gray-500 uppercase tracking-widest">
+            {[
+              { icon: '🔒', text: 'No credit card required' },
+              { icon: '↩️', text: '14-day money-back guarantee' },
+              { icon: '⚡', text: 'Cancel anytime' },
+              { icon: '👥', text: 'Trusted by 500+ founders' },
+            ].map((t, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span>{t.icon}</span>
+                <span>{t.text}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Billing toggle */}
+          <div className="flex justify-center mb-14">
+            <div className="inline-flex bg-[#1F2937] border border-white/10 rounded-full p-1 shadow-inner">
               <button 
                 onClick={() => setBillingCycle('monthly')}
-                className={cn("px-6 py-2 rounded-full text-sm font-semibold transition-all duration-300", billingCycle === 'monthly' ? "bg-blue-600 text-white shadow" : "text-gray-400 hover:text-white")}
+                className={cn("px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300", billingCycle === 'monthly' ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30" : "text-gray-400 hover:text-white")}
               >
                 Monthly
               </button>
               <button 
                 onClick={() => setBillingCycle('yearly')}
-                className={cn("px-6 py-2 rounded-full text-sm font-semibold transition-all duration-300 flex items-center gap-2", billingCycle === 'yearly' ? "bg-blue-600 text-white shadow" : "text-gray-400 hover:text-white")}
+                className={cn("px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 flex items-center gap-2.5", billingCycle === 'yearly' ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30" : "text-gray-400 hover:text-white")}
               >
-                Yearly <span className="bg-green-500/20 text-green-400 text-[10px] px-2 py-0.5 rounded-full uppercase">Save 20%</span>
+                Yearly 
+                <span className="bg-green-500/20 text-green-400 text-[10px] px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider border border-green-500/20">
+                  SAVE 40%
+                </span>
               </button>
             </div>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto items-center">
-            {/* Starter */}
-            <motion.div 
-              whileHover={{ y: -8 }}
-              className="glass-panel p-8 rounded-3xl border border-white/10"
+          {/* Pricing Cards */}
+          <div className="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto items-center">
+
+            {/* ── FREE TRIAL ── */}
+            <motion.div
+              whileHover={{ y: -6 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+              className="glass-panel p-8 rounded-3xl border border-white/10 flex flex-col relative overflow-hidden group"
             >
-              <h3 className="text-xl font-heading font-bold text-white mb-2">Starter</h3>
-              <p className="text-sm text-gray-400 mb-6">For individuals starting out.</p>
-              <div className="font-heading text-4xl font-extrabold text-white mb-6">
-                ${billingCycle === 'monthly' ? '19' : '15'} <span className="text-lg font-medium text-gray-500">/mo</span>
+              <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+              <div className="mb-6">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-gray-500 mb-3">
+                  Free Trial
+                </span>
+                <h3 className="text-2xl font-heading font-extrabold text-white mb-1">Get Started</h3>
+                <p className="text-sm text-gray-400">Perfect for exploring. No risk, zero friction.</p>
               </div>
-              <ul className="space-y-4 mb-8 text-sm text-gray-300">
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> 100 leads per month</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> AI email generation</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> CSV exports</li>
-                <li className="flex gap-3 text-gray-600"><X className="w-5 h-5 shrink-0" /> Website scraping</li>
+
+              <div className="font-heading text-5xl font-extrabold text-white mb-1">
+                $0
+              </div>
+              <p className="text-sm text-gray-500 mb-8">Free forever · No credit card</p>
+
+              <ul className="space-y-3.5 mb-10 flex-1">
+                {[
+                  '10 AI-personalized emails',
+                  'Full platform access',
+                  'CSV export included',
+                  'Live email editor',
+                  'No time limit on trial',
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-3 text-sm text-gray-300">
+                    <CheckCircle2 className="w-4.5 h-4.5 text-green-400 shrink-0 mt-0.5" />
+                    {f}
+                  </li>
+                ))}
               </ul>
-              <Link href="/signup" className="block w-full text-center py-3 rounded-xl border border-white/10 font-semibold text-white hover:bg-white/5 transition-colors">Start Free</Link>
+
+              <div className="space-y-3">
+                <Link 
+                  href="/signup" 
+                  className="block w-full text-center py-3.5 rounded-2xl border-2 border-white/15 font-bold text-white hover:bg-white/5 hover:border-white/30 transition-all text-sm tracking-wide"
+                >
+                  Start Free Trial →
+                </Link>
+                <p className="text-center text-[11px] text-gray-600 font-medium">Try it free. Upgrade only if you love it.</p>
+              </div>
             </motion.div>
 
-            {/* Pro */}
-            <motion.div 
+            {/* ── PRO (Most Popular) ── */}
+            <motion.div
               whileHover={{ y: -8 }}
-              className="glass-panel p-8 rounded-3xl border border-blue-500/50 bg-[#1F2937]/80 relative shadow-[0_0_50px_-12px_rgba(59,130,246,0.25)] md:scale-105 z-10"
+              transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+              className="relative rounded-3xl border border-blue-500/60 bg-[#1F2937]/90 flex flex-col p-8 md:scale-105 z-10 shadow-[0_0_60px_-10px_rgba(59,130,246,0.35)]"
             >
-              <div className="absolute top-0 right-8 -translate-y-1/2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full shadow-lg">Most Popular</div>
-              <h3 className="text-xl font-heading font-bold text-blue-400 mb-2">Pro</h3>
-              <p className="text-sm text-gray-400 mb-6">For dedicated sales teams.</p>
-              <div className="font-heading text-5xl font-extrabold text-white mb-6 flex items-end">
-                ${billingCycle === 'monthly' ? '39' : '31'} <span className="text-lg font-medium text-gray-500 pb-1 ml-1">/mo</span>
+              {/* Glow ring */}
+              <div className="absolute inset-0 rounded-3xl bg-gradient-to-b from-blue-500/10 to-indigo-600/5 pointer-events-none" />
+
+              {/* Most Popular badge */}
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-5 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/40 border border-blue-400/30">
+                <Zap className="w-3 h-3 text-yellow-300 fill-yellow-300" />
+                <span className="text-[10px] font-black uppercase tracking-[0.15em] text-white">Most Popular</span>
               </div>
-              <ul className="space-y-4 mb-8 text-sm text-green-50 font-medium">
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> 500 leads per month</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> Automatic website scraping</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> 2 Email variants generated</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> Saved Templates</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> Priority Support</li>
+
+              <div className="mb-6 mt-3">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-blue-400 mb-3">
+                  Pro Plan
+                </span>
+                <h3 className="text-2xl font-heading font-extrabold text-white mb-1">Scale Outreach</h3>
+                <p className="text-sm text-gray-400">Perfect for founders & sales teams ready to grow.</p>
+              </div>
+
+              <div className="flex items-end gap-1 mb-1">
+                <span className="font-heading text-5xl font-extrabold text-white">
+                  ${billingCycle === 'monthly' ? '29' : '17'}
+                </span>
+                <span className="text-gray-400 font-medium pb-2">/mo</span>
+              </div>
+              {billingCycle === 'yearly' && (
+                <p className="text-green-400 text-xs font-bold mb-1">
+                  You save $144/year 🎉
+                </p>
+              )}
+              <p className="text-xs text-gray-500 mb-8">
+                {billingCycle === 'yearly' ? 'Billed $204/year' : 'Billed monthly · cancel anytime'}
+              </p>
+
+              {/* Value Statement */}
+              <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 mb-6">
+                <p className="text-xs text-blue-300 font-semibold leading-relaxed">
+                  💡 At $29/mo, this pays for itself with a single closed deal. Most users generate 300+ emails in their first campaign.
+                </p>
+              </div>
+
+              <ul className="space-y-3.5 mb-10 flex-1">
+                {[
+                  '300 AI emails per month',
+                  'Automatic website scraping',
+                  'Advanced AI personalization',
+                  '2 Email variants per lead',
+                  'Saved templates library',
+                  'CSV export (all formats)',
+                  'AI Improve button',
+                  'Priority support',
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-3 text-sm text-white font-medium">
+                    <CheckCircle2 className="w-4.5 h-4.5 text-blue-400 shrink-0 mt-0.5" />
+                    {f}
+                  </li>
+                ))}
               </ul>
-              <Link href="/signup" className="block w-full text-center py-3 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-white transition-colors shadow">Get Pro</Link>
+
+              <div className="space-y-3">
+                <a
+                  href={STRIPE_LINKS.pro[billingCycle]}
+                  className="block w-full text-center py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 font-black text-white text-sm tracking-wide transition-all shadow-xl shadow-blue-600/30 hover:shadow-blue-500/40 hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  Start Scaling Outreach →
+                </a>
+                <p className="text-center text-[11px] text-gray-500 font-medium">
+                  ✓ 14-day money-back guarantee · Cancel anytime
+                </p>
+              </div>
             </motion.div>
 
-            {/* Agency */}
-            <motion.div 
-              whileHover={{ y: -8 }}
-              className="glass-panel p-8 rounded-3xl border border-white/10"
+            {/* ── AGENCY ── */}
+            <motion.div
+              whileHover={{ y: -6 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+              className="glass-panel p-8 rounded-3xl border border-white/10 flex flex-col relative overflow-hidden group"
             >
-              <h3 className="text-xl font-heading font-bold text-white mb-2">Agency</h3>
-              <p className="text-sm text-gray-400 mb-6">For scaling outreach volume.</p>
-              <div className="font-heading text-4xl font-extrabold text-white mb-6">
-                ${billingCycle === 'monthly' ? '79' : '63'} <span className="text-lg font-medium text-gray-500">/mo</span>
+              <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+              <div className="absolute top-6 right-6">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-black uppercase tracking-wider">
+                  Teams
+                </span>
               </div>
-              <ul className="space-y-4 mb-8 text-sm text-gray-300">
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> 2,000 leads per month</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> 5 Team Seats</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> White-label exporting</li>
-                <li className="flex gap-3"><CheckCircle2 className="w-5 h-5 text-blue-500 shrink-0" /> Dedicated Account Mgr</li>
+
+              <div className="mb-6">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-gray-500 mb-3">
+                  Agency Plan
+                </span>
+                <h3 className="text-2xl font-heading font-extrabold text-white mb-1">Full Power Mode</h3>
+                <p className="text-sm text-gray-400">Built for agencies and growing outbound teams.</p>
+              </div>
+
+              <div className="flex items-end gap-1 mb-1">
+                <span className="font-heading text-5xl font-extrabold text-white">
+                  ${billingCycle === 'monthly' ? '69' : '41'}
+                </span>
+                <span className="text-gray-400 font-medium pb-2">/mo</span>
+              </div>
+              {billingCycle === 'yearly' && (
+                <p className="text-green-400 text-xs font-bold mb-1">
+                  You save $336/year 🎉
+                </p>
+              )}
+              <p className="text-xs text-gray-500 mb-8">
+                {billingCycle === 'yearly' ? 'Billed $492/year' : 'Billed monthly · cancel anytime'}
+              </p>
+
+              <ul className="space-y-3.5 mb-10 flex-1">
+                {[
+                  '2,000 AI emails per month',
+                  '5 Team seats included',
+                  'All Pro features',
+                  'Unlimited campaigns',
+                  'White-label CSV exports',
+                  'Advanced analytics',
+                  'Dedicated account manager',
+                  'API access (coming soon)',
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-3 text-sm text-gray-300">
+                    <CheckCircle2 className="w-4.5 h-4.5 text-indigo-400 shrink-0 mt-0.5" />
+                    {f}
+                  </li>
+                ))}
               </ul>
-              <Link href="/signup" className="block w-full text-center py-3 rounded-xl border border-white/10 font-semibold text-white hover:bg-white/5 transition-colors">Contact Sales</Link>
+
+              <div className="space-y-3">
+                <a
+                  href={STRIPE_LINKS.agency[billingCycle]}
+                  className="block w-full text-center py-3.5 rounded-2xl border-2 border-indigo-500/40 bg-indigo-500/10 font-bold text-indigo-300 hover:bg-indigo-500/20 hover:border-indigo-400/60 hover:text-white transition-all text-sm tracking-wide"
+                >
+                  Get Agency Access →
+                </a>
+                <p className="text-center text-[11px] text-gray-600 font-medium">
+                  ✓ 14-day money-back guarantee
+                </p>
+              </div>
             </motion.div>
+          </div>
+
+          {/* Compare table mini */}
+          <div className="mt-20 max-w-4xl mx-auto">
+            <p className="text-center text-sm font-bold text-gray-500 uppercase tracking-widest mb-10">Compare all features</p>
+            <div className="bg-[#111827] border border-white/5 rounded-2xl overflow-hidden">
+              <div className="grid grid-cols-4 text-xs font-black uppercase tracking-widest text-gray-500 border-b border-white/5">
+                <div className="p-4">Feature</div>
+                <div className="p-4 text-center">Free</div>
+                <div className="p-4 text-center text-blue-400">Pro</div>
+                <div className="p-4 text-center text-indigo-400">Agency</div>
+              </div>
+              {[
+                ['AI Emails / month', '10', '300', '2,000'],
+                ['Website scraping', '✕', '✓', '✓'],
+                ['AI Improve button', '✕', '✓', '✓'],
+                ['CSV export', '✓', '✓', '✓'],
+                ['Team seats', '1', '1', '5'],
+                ['Saved templates', '✕', '✓', '✓'],
+                ['Priority support', '✕', '✓', '✓'],
+                ['Analytics dashboard', '✕', '✕', '✓'],
+              ].map(([feature, free, pro, agency], i) => (
+                <div key={i} className={cn("grid grid-cols-4 text-sm border-b border-white/5 last:border-0", i % 2 === 0 ? 'bg-white/[0.01]' : '')}>
+                  <div className="p-4 font-medium text-gray-400">{feature}</div>
+                  <div className="p-4 text-center text-gray-500 font-semibold">{free}</div>
+                  <div className="p-4 text-center text-white font-bold">{pro}</div>
+                  <div className="p-4 text-center text-gray-300 font-semibold">{agency}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* FAQ-style objection handlers */}
+          <div className="mt-16 grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {[
+              {
+                q: "Is there really no credit card required?",
+                a: "100%. Your free trial is no-strings-attached. We only ask for payment when you decide to upgrade."
+              },
+              {
+                q: "What happens if I hit my email limit?",
+                a: "You'll get a clear notification. You can upgrade instantly or wait for the next monthly reset — your data stays safe."
+              },
+              {
+                q: "Can I cancel anytime?",
+                a: "Yes, always. Cancel in one click from your billing page. No awkward calls, no hidden fees."
+              }
+            ].map((faq, i) => (
+              <div key={i} className="p-6 rounded-2xl bg-[#1F2937]/50 border border-white/5">
+                <p className="text-white font-bold text-sm mb-2">{faq.q}</p>
+                <p className="text-gray-400 text-sm leading-relaxed">{faq.a}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Bottom CTA nudge */}
+          <div className="mt-16 text-center">
+            <p className="text-gray-400 text-lg mb-6">
+              Still on the fence? <span className="text-white font-bold">Try the free plan.</span> You have nothing to lose.
+            </p>
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-2 px-10 py-4 rounded-2xl bg-white text-[#0B0F1A] font-black text-base transition-all hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(255,255,255,0.15)] hover:shadow-[0_0_60px_rgba(255,255,255,0.3)]"
+            >
+              Start Free — No Credit Card
+              <ArrowRight className="w-5 h-5" />
+            </Link>
+            <p className="text-xs text-gray-600 mt-3 font-medium">Joins 500+ founders already scaling outreach with AI</p>
           </div>
         </div>
       </section>
+
 
       {/* TESTIMONIALS */}
       <section className="py-24 bg-[#0B0F1A] border-y border-white/5 relative">

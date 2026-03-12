@@ -1,139 +1,273 @@
 "use client"
-import React, { useState } from 'react'
-import { Plus, Info, X, Briefcase, Shield } from 'lucide-react'
+
+import * as React from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { 
+  Plus, 
+  Info, 
+  X, 
+  Briefcase, 
+  Shield, 
+  Users, 
+  Mail, 
+  Clock, 
+  MoreHorizontal,
+  ArrowRight,
+  ShieldCheck,
+  Search,
+  CheckCircle2
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 export default function TeamPage() {
   const { user } = useAuthStore()
-  const [isInviteOpen, setIsInviteOpen] = useState(false)
-  const [inviteRole, setInviteRole] = useState('Admin')
+  const [isInviteOpen, setIsInviteOpen] = React.useState(false)
+  const [inviteRole, setInviteRole] = React.useState('Admin')
 
   return (
-    <div className="max-w-[720px] mx-auto py-8">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-5xl mx-auto space-y-10 pb-20">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 font-heading">Team Members</h2>
-          <p className="text-sm text-gray-400 mt-0.5">2 of 5 seats used</p>
+          <h2 className="text-3xl font-heading font-bold text-white tracking-tight">Workspace Team</h2>
+          <p className="text-gray-500 mt-2">Manage access and collaborate with your revenue team.</p>
         </div>
-        <button 
+        <Button 
           onClick={() => setIsInviteOpen(true)}
-           className="bg-blue-500 hover:bg-blue-600 text-white rounded-lg flex shadow shadow-blue-500/20 px-4 h-10 items-center text-sm font-semibold transition"
+          className="bg-blue-600 hover:bg-blue-500 text-white font-bold h-12 px-6 rounded-xl shadow-lg shadow-blue-600/20"
         >
-          <Plus className="w-4 h-4 mr-2" />
+          <Plus className="w-5 h-5 mr-2" />
           Invite Member
-        </button>
+        </Button>
       </div>
 
-      {/* Members Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-8 shadow-sm">
-        <table className="w-full text-left">
-          <thead className="bg-gray-50 text-xs text-gray-500 uppercase tracking-wide font-semibold border-b border-gray-100">
-            <tr>
-              <th className="px-6 py-3 font-semibold">Member</th>
-              <th className="px-6 py-3 font-semibold hidden md:table-cell">Email</th>
-              <th className="px-6 py-3 font-semibold">Role</th>
-              <th className="px-6 py-3 font-semibold hidden sm:table-cell">Joined</th>
-              <th className="px-6 py-3 font-semibold text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 text-[14px] text-gray-600">
-            {/* You */}
-            <tr className="hover:bg-gray-50/50 transition">
-              <td className="px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-sm pb-px">AJ</div>
-                  <div>
-                    <span className="font-bold text-gray-900 font-heading">Alex Johnson</span>
-                    <span className="ml-2 bg-gray-100 text-gray-500 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">You</span>
-                  </div>
-                </div>
-              </td>
-              <td className="px-6 py-4 hidden md:table-cell">alex@growthlab.io</td>
-              <td className="px-6 py-4">
-                <span className="bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold px-2.5 py-1 rounded-full">Admin</span>
-              </td>
-              <td className="px-6 py-4 hidden sm:table-cell text-gray-500">Mar 1, 2026</td>
-              <td className="px-6 py-4 text-right text-gray-400 text-sm">—</td>
-            </tr>
-            {/* Another Member */}
-            <tr className="hover:bg-gray-50/50 transition">
-              <td className="px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow-sm pb-px">MT</div>
-                  <span className="font-semibold text-gray-900 font-heading">Maria Torres</span>
-                </div>
-              </td>
-              <td className="px-6 py-4 hidden md:table-cell">maria@growthlab.io</td>
-              <td className="px-6 py-4">
-                <span className="bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-1 rounded-full">Member</span>
-              </td>
-              <td className="px-6 py-4 hidden sm:table-cell text-gray-500">Mar 8, 2026</td>
-              <td className="px-6 py-4 text-right">
-                <span className="text-red-500 hover:underline cursor-pointer text-sm font-semibold transition">Remove</span>
-              </td>
-            </tr>
-            {/* Pending */}
-            <tr className="bg-gray-50 hover:bg-gray-50/80 transition">
-               <td className="px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 flex items-center justify-center font-bold text-xs border border-dashed border-gray-300 bg-white rounded-full"></div>
-                  <span className="font-medium text-gray-500 italic text-sm">james@startup.com</span>
-                </div>
-              </td>
-              <td className="px-6 py-4 hidden md:table-cell text-gray-400">—</td>
-              <td className="px-6 py-4">
-                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 uppercase tracking-widest">Pending</span>
-              </td>
-              <td className="px-6 py-4 hidden sm:table-cell text-gray-400 text-sm italic">Invited Mar 10</td>
-              <td className="px-6 py-4 text-right">
-                <div className="flex items-center justify-end gap-3 text-sm font-semibold">
-                   <span className="text-blue-500 hover:underline cursor-pointer">Resend</span>
-                   <span className="text-gray-400 hover:text-gray-600 transition cursor-pointer">Cancel</span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="bg-[#1F2937] border-white/5 p-6 flex items-center gap-4">
+           <div className="w-12 h-12 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-500">
+             <Users size={24} />
+           </div>
+           <div>
+             <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Team Size</p>
+             <h4 className="text-xl font-bold text-white">2 / 5 <span className="text-xs text-gray-600 ml-1">Seats Used</span></h4>
+           </div>
+        </Card>
+        <Card className="bg-[#1F2937] border-white/5 p-6 flex items-center gap-4">
+           <div className="w-12 h-12 rounded-xl bg-green-600/10 flex items-center justify-center text-green-500">
+             <ShieldCheck size={24} />
+           </div>
+           <div>
+             <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Status</p>
+             <h4 className="text-xl font-bold text-white">Verified <span className="text-xs text-gray-600 ml-1">Workspace</span></h4>
+           </div>
+        </Card>
+        <Card className="bg-[#1F2937] border-white/5 p-6 flex items-center gap-4">
+           <div className="w-12 h-12 rounded-xl bg-indigo-600/10 flex items-center justify-center text-indigo-500">
+             <Plus size={24} />
+           </div>
+           <div>
+             <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Available</p>
+             <h4 className="text-xl font-bold text-white">3 Seats <span className="text-xs text-gray-600 ml-1">Remaining</span></h4>
+           </div>
+        </Card>
       </div>
+
+      <Card className="bg-[#1F2937] border-white/5">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-white/5 pb-6">
+          <CardTitle className="text-lg font-heading font-bold text-white">Team Members</CardTitle>
+          <div className="relative w-64">
+             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+             <Input placeholder="Filter members..." className="pl-10 h-10 bg-white/5 border-white/5 text-xs text-white" />
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader className="bg-white/5">
+              <TableRow className="border-white/5 hover:bg-transparent">
+                <TableHead className="text-gray-400 font-bold uppercase text-[10px] h-12">Member</TableHead>
+                <TableHead className="text-gray-400 font-bold uppercase text-[10px] h-12">Role</TableHead>
+                <TableHead className="text-gray-400 font-bold uppercase text-[10px] h-12">Joined</TableHead>
+                <TableHead className="text-right text-gray-400 font-bold uppercase text-[10px] h-12 px-6">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* MEMBER: YOU */}
+              <TableRow className="border-white/5 hover:bg-white/5 transition-colors group">
+                <TableCell className="py-5">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shadow-lg shadow-blue-500/20">
+                      AJ
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-white flex items-center gap-2">
+                        Alex Johnson
+                        <Badge className="bg-white/5 text-gray-500 text-[9px] uppercase font-bold border-0 px-1.5 py-0">You</Badge>
+                      </p>
+                      <p className="text-xs text-gray-500 font-medium">alex@growthlab.io</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge className="bg-blue-600/10 text-blue-400 border-blue-500/20 font-bold">Admin</Badge>
+                </TableCell>
+                <TableCell className="text-xs text-gray-500 font-medium">Mar 1, 2026</TableCell>
+                <TableCell className="text-right px-6">—</TableCell>
+              </TableRow>
+
+              {/* MEMBER: OTHERS */}
+              <TableRow className="border-white/5 hover:bg-white/5 transition-colors group">
+                <TableCell className="py-5">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-500 text-sm font-bold border border-emerald-500/10">
+                      MT
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-white">Maria Torres</p>
+                      <p className="text-xs text-gray-500 font-medium">maria@growthlab.io</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className="bg-white/0 border-white/5 text-gray-400 font-bold">Member</Badge>
+                </TableCell>
+                <TableCell className="text-xs text-gray-500 font-medium">Mar 8, 2026</TableCell>
+                <TableCell className="text-right px-6">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-white">
+                        <MoreHorizontal size={16} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-[#1F2937] border-white/10 text-gray-300">
+                      <DropdownMenuItem className="cursor-pointer">Change Role</DropdownMenuItem>
+                      <DropdownMenuItem className="cursor-pointer text-red-400">Remove from Team</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+
+              {/* MEMBER: PENDING */}
+              <TableRow className="border-white/5 bg-blue-600/[0.02] hover:bg-white/5 transition-colors group italic">
+                <TableCell className="py-5">
+                  <div className="flex items-center gap-4 opacity-70">
+                    <div className="w-10 h-10 rounded-xl border border-dashed border-gray-700 bg-white/5 flex items-center justify-center text-gray-600">
+                      <Clock size={16} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-gray-300">james@startup.com</p>
+                      <p className="text-xs text-blue-500/70 font-bold uppercase tracking-widest text-[9px] mt-0.5">Invite Pending</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="opacity-70">Member</TableCell>
+                <TableCell className="text-xs text-gray-600 font-medium opacity-70">Sent 2 days ago</TableCell>
+                <TableCell className="text-right px-6">
+                   <div className="flex items-center justify-end gap-2">
+                     <Button variant="ghost" size="sm" className="text-blue-500/70 hover:text-blue-400 hover:bg-blue-500/5 h-8 text-[11px] font-bold">Resend</Button>
+                     <Button variant="ghost" size="sm" className="text-gray-500 hover:text-gray-300 h-8 text-[11px] font-bold">Cancel</Button>
+                   </div>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       {/* Invite Modal */}
-      {isInviteOpen && (
-        <div className="fixed inset-0 bg-navy-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in duration-200 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-lg animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="font-heading text-xl font-bold text-gray-900">Invite a team member</h3>
-              <button onClick={() => setIsInviteOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5"/></button>
-            </div>
-            
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Email address</label>
-            <input type="email" placeholder="colleague@company.com" className="w-full h-11 border border-gray-200 rounded-lg px-4 mb-6 focus:ring-2 focus:ring-blue-500 outline-none transition" />
-            
-            <label className="block text-sm font-semibold text-gray-700 mb-3">Role</label>
-            <div className="space-y-3">
-              <div onClick={() => setInviteRole('Admin')} className={`p-4 rounded-xl border-2 cursor-pointer transition ${inviteRole === 'Admin' ? 'border-blue-500 bg-blue-50/50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                <div className="flex items-center gap-2 font-bold text-gray-900 text-[15px]"><Shield className={`w-4 h-4 ${inviteRole === 'Admin' ? 'text-blue-600' : 'text-gray-500'}`} /> Admin — Full access</div>
-                <div className="text-xs text-gray-500 ml-6 mt-1 font-medium">Can manage campaigns, billing, and team members.</div>
+      <AnimatePresence>
+        {isInviteOpen && (
+          <div className="fixed inset-0 bg-[#0B0F1A]/80 backdrop-blur-xl flex items-center justify-center z-[100] p-6">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="w-full max-w-lg bg-[#1F2937] border border-white/10 rounded-3xl p-8 shadow-2xl overflow-hidden relative"
+            >
+              <div className="flex justify-between items-center mb-8">
+                 <h3 className="text-2xl font-heading font-bold text-white">Invite Team Member</h3>
+                 <Button variant="ghost" size="icon" onClick={() => setIsInviteOpen(false)} className="text-gray-500 hover:text-white rounded-full">
+                   <X size={20} />
+                 </Button>
               </div>
-              <div onClick={() => setInviteRole('Member')} className={`p-4 rounded-xl border-2 cursor-pointer transition ${inviteRole === 'Member' ? 'border-blue-500 bg-blue-50/50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                <div className="flex items-center gap-2 font-bold text-gray-900 text-[15px]"><Briefcase className={`w-4 h-4 ${inviteRole === 'Member' ? 'text-blue-600' : 'text-gray-500'}`} /> Member — Limited access</div>
-                <div className="text-xs text-gray-500 ml-6 mt-1 font-medium">Can create and manage campaigns only. Cannot access billing or team settings.</div>
+
+              <div className="space-y-8">
+                 <div className="space-y-3">
+                    <label className="text-sm font-bold text-gray-400 ml-1">Email Address</label>
+                    <div className="relative">
+                       <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+                       <Input placeholder="name@company.com" className="h-14 bg-white/5 border-white/10 text-white pl-12 text-lg focus-visible:ring-blue-500/40" />
+                    </div>
+                 </div>
+
+                 <div className="space-y-4">
+                    <label className="text-sm font-bold text-gray-400 ml-1">Member Role</label>
+                    <div className="grid grid-cols-1 gap-3">
+                       <div 
+                        onClick={() => setInviteRole('Admin')}
+                        className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-center gap-4 ${
+                          inviteRole === 'Admin' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5 bg-white/5 hover:border-white/10'
+                        }`}
+                       >
+                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
+                           inviteRole === 'Admin' ? 'bg-blue-600 text-white' : 'bg-white/5 text-gray-500'
+                         }`}>
+                            <Shield size={20} />
+                         </div>
+                         <div>
+                            <p className="font-bold text-white">Administrator</p>
+                            <p className="text-xs text-gray-500 font-medium">Full access to billing & team settings.</p>
+                         </div>
+                         {inviteRole === 'Admin' && <CheckCircle2 className="ml-auto text-blue-500" size={20} />}
+                       </div>
+
+                       <div 
+                        onClick={() => setInviteRole('Member')}
+                        className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-center gap-4 ${
+                          inviteRole === 'Member' ? 'border-blue-500 bg-blue-500/10' : 'border-white/5 bg-white/5 hover:border-white/10'
+                        }`}
+                       >
+                         <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-lg ${
+                           inviteRole === 'Member' ? 'bg-blue-600 text-white' : 'bg-white/5 text-gray-500'
+                         }`}>
+                            <Briefcase size={20} />
+                         </div>
+                         <div>
+                            <p className="font-bold text-white">Regular Member</p>
+                            <p className="text-xs text-gray-500 font-medium">Can manage campaigns and view templates.</p>
+                         </div>
+                         {inviteRole === 'Member' && <CheckCircle2 className="ml-auto text-blue-500" size={20} />}
+                       </div>
+                    </div>
+                 </div>
+
+                 <div className="flex gap-4 pt-4">
+                    <Button variant="ghost" onClick={() => setIsInviteOpen(false)} className="h-14 flex-1 text-gray-400 font-bold hover:bg-white/5">Cancel</Button>
+                    <Button onClick={() => setIsInviteOpen(false)} className="h-14 flex-[1.5] bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-lg shadow-blue-600/30">
+                      Send Invitation
+                      <ArrowRight className="ml-2 w-4 h-4" />
+                    </Button>
+                 </div>
               </div>
-            </div>
-
-            <div className="bg-blue-50 rounded-lg p-3 mt-6 flex items-start gap-2 border border-blue-100">
-               <Info className="w-4 h-4 text-blue-500 shrink-0 mt-[2px]" />
-               <p className="text-sm font-medium text-blue-800 leading-snug">They'll receive an email invitation to join your workspace. Expires in 7 days.</p>
-            </div>
-
-            <div className="flex gap-3 justify-end mt-8">
-               <button onClick={() => setIsInviteOpen(false)} className="px-6 h-11 border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition">Cancel</button>
-               <button onClick={() => setIsInviteOpen(false)} className="px-6 h-11 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg shadow shadow-blue-500/20 transition">Send Invitation &rarr;</button>
-            </div>
+            </motion.div>
           </div>
-        </div>
-      )}
-
+        )}
+      </AnimatePresence>
     </div>
   )
 }

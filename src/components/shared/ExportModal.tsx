@@ -1,6 +1,10 @@
 "use client"
-import React, { useState } from 'react'
-import { X, BarChart3, Download } from 'lucide-react'
+
+import * as React from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { X, BarChart3, Download, Copy, FileCode, FileSpreadsheet, CheckCircle2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 
 interface ExportModalProps {
   isOpen: boolean
@@ -10,100 +14,118 @@ interface ExportModalProps {
 }
 
 export default function ExportModal({ isOpen, onClose, onExport, count }: ExportModalProps) {
-  const [format, setFormat] = useState('csv')
-  const [includes, setIncludes] = useState({
+  const [format, setFormat] = React.useState('csv')
+  const [includes, setIncludes] = React.useState({
     leadInfo: true,
     companyRole: true,
     subjectLine: true,
     emailBody: true,
-    allVariants: false
   })
 
-  if (!isOpen) return null
-
   return (
-    <div className="fixed inset-0 bg-navy-900/60 backdrop-blur-sm flex items-center justify-center z-50 animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-[480px] animate-in zoom-in-95 duration-200">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-[20px] font-bold text-gray-900 font-heading">Export Emails</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700 transition">
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-[#0B0F1A]/80 backdrop-blur-xl"
+          />
+          
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-lg bg-[#1F2937] border border-white/10 rounded-3xl p-8 shadow-2xl overflow-hidden"
+          >
+            <div className="flex justify-between items-center mb-8">
+               <h3 className="text-2xl font-heading font-black text-white px-1">Export Campaign</h3>
+               <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full text-gray-500 hover:text-white">
+                 <X size={20} />
+               </Button>
+            </div>
 
-        <div>
-          <label className="text-xs text-gray-400 uppercase tracking-wide font-semibold mb-3 block">EXPORT FORMAT</label>
-          <div className="space-y-2">
-            {[
-              { id: 'csv', label: 'CSV File', sub: 'Best for Excel, Google Sheets', badge: '.csv' },
-              { id: 'json', label: 'JSON Export', sub: 'For developers and Zapier', badge: '.json' },
-              { id: 'clipboard', label: 'Copy All to Clipboard', sub: 'Paste anywhere instantly' }
-            ].map(fmt => (
-              <div 
-                key={fmt.id} 
-                onClick={() => setFormat(fmt.id)}
-                className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition ${
-                  format === fmt.id ? 'border-blue-500 bg-blue-50/50' : 'border-gray-200 hover:border-gray-300'
-                }`}
-              >
-                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                  format === fmt.id ? 'border-blue-500' : 'border-gray-300'
-                }`}>
-                  {format === fmt.id && <div className="w-2 h-2 rounded-full bg-blue-500" />}
-                </div>
-                <div className="flex-1">
-                  <div className="text-sm font-semibold text-gray-900 leading-tight">{fmt.label}</div>
-                  <div className="text-xs text-gray-500 mt-0.5">{fmt.sub}</div>
-                </div>
-                {fmt.badge && <div className="text-[11px] font-mono bg-gray-100 text-gray-600 px-2 py-0.5 rounded uppercase tracking-wider">{fmt.badge}</div>}
-              </div>
-            ))}
-          </div>
-        </div>
+            <div className="space-y-8">
+               {/* FORMAT SELECTION */}
+               <div className="space-y-4">
+                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] ml-1">Export Format</label>
+                  <div className="grid grid-cols-1 gap-3">
+                     {[
+                        { id: 'csv', label: 'CSV Spreadsheet', sub: 'Best for Lemlist, Instantly, Apollo', icon: FileSpreadsheet, color: 'text-green-400' },
+                        { id: 'json', label: 'JSON Data', sub: 'For custom API integrations', icon: FileCode, color: 'text-blue-400' },
+                        { id: 'clipboard', label: 'Copy to Clipboard', sub: 'Instant paste into any tool', icon: Copy, color: 'text-indigo-400' }
+                     ].map(fmt => (
+                        <div 
+                           key={fmt.id} 
+                           onClick={() => setFormat(fmt.id)}
+                           className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-4 ${
+                             format === fmt.id ? 'border-blue-500 bg-blue-500/10' : 'border-white/5 bg-white/5 hover:border-white/10'
+                           }`}
+                        >
+                           <div className={`w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center ${fmt.color}`}>
+                              <fmt.icon size={20} />
+                           </div>
+                           <div className="flex-1">
+                              <p className="text-sm font-bold text-white">{fmt.label}</p>
+                              <p className="text-[11px] text-gray-500 font-medium">{fmt.sub}</p>
+                           </div>
+                           {format === fmt.id && <CheckCircle2 className="text-blue-500" size={18} />}
+                        </div>
+                     ))}
+                  </div>
+               </div>
 
-        <div className="mt-6">
-          <label className="text-xs text-gray-400 uppercase tracking-wide font-semibold mb-3 block">INCLUDE IN EXPORT</label>
-          <div className="space-y-2.5 mt-3">
-             <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={includes.leadInfo} onChange={(e) => setIncludes({...includes, leadInfo: e.target.checked})} className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
-                <span className="text-sm text-gray-700 font-medium">Lead name & email</span>
-             </label>
-             <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={includes.companyRole} onChange={(e) => setIncludes({...includes, companyRole: e.target.checked})} className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
-                <span className="text-sm text-gray-700 font-medium">Company & role</span>
-             </label>
-             <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={includes.subjectLine} onChange={(e) => setIncludes({...includes, subjectLine: e.target.checked})} className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
-                <span className="text-sm text-gray-700 font-medium">Subject line</span>
-             </label>
-             <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={includes.emailBody} onChange={(e) => setIncludes({...includes, emailBody: e.target.checked})} className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500" />
-                <span className="text-sm text-gray-700 font-medium">Email body</span>
-             </label>
-             <label className="flex items-center gap-3 cursor-pointer opacity-50">
-                <input type="checkbox" disabled checked={includes.allVariants} onChange={(e) => setIncludes({...includes, allVariants: e.target.checked})} className="w-4 h-4 rounded border-gray-300 text-blue-500 focus:ring-blue-500 cursor-not-allowed" />
-                <span className="text-sm text-gray-500 font-medium line-through">All variants</span>
-                <span className="text-[11px] text-gray-400 ml-1">(Only 1 variant per lead generated)</span>
-             </label>
-          </div>
-        </div>
+               {/* FIELD SELECTION */}
+               <div className="space-y-4">
+                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-[0.2em] ml-1">Included Fields</label>
+                  <div className="grid grid-cols-2 gap-4">
+                     {[
+                        { id: 'leadInfo', label: 'Lead Contact' },
+                        { id: 'companyRole', label: 'Job & Company' },
+                        { id: 'subjectLine', label: 'AI Subject' },
+                        { id: 'emailBody', label: 'AI Body' }
+                     ].map(field => (
+                        <div key={field.id} className="flex items-center space-x-3 bg-white/5 p-3 rounded-xl border border-white/5">
+                           <Checkbox 
+                              id={field.id} 
+                              checked={includes[field.id as keyof typeof includes]} 
+                              onCheckedChange={(checked) => setIncludes({...includes, [field.id]: !!checked})}
+                              className="border-white/20 data-[state=checked]:bg-blue-600"
+                           />
+                           <label htmlFor={field.id} className="text-xs font-bold text-gray-300 cursor-pointer">{field.label}</label>
+                        </div>
+                     ))}
+                  </div>
+               </div>
 
-        <div className="mt-6 bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center gap-2">
-           <BarChart3 className="w-4 h-4 text-blue-500" />
-           <span className="text-sm font-semibold text-gray-700">Exporting {count} emails as {format.toUpperCase()}</span>
-        </div>
+               {/* INFO BANNER */}
+               <div className="bg-blue-600/10 border border-blue-500/20 rounded-2xl p-4 flex items-center gap-3">
+                  <BarChart3 className="text-blue-400" size={18} />
+                  <p className="text-xs text-blue-100/70 font-medium">
+                     You are about to export <span className="text-white font-bold">{count} total personalized emails</span>.
+                  </p>
+               </div>
 
-        <div className="mt-6 flex gap-3 pt-6 border-t border-gray-100">
-           <button onClick={onClose} className="flex-1 h-11 border border-gray-200 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition">Cancel</button>
-           <button onClick={onExport} className="flex-1 h-11 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg shadow shadow-blue-500/20 transition flex items-center justify-center">
-             {format === 'clipboard' ? (
-                <>Copy All <Download className="w-4 h-4 ml-2" /></>
-             ) : (
-                <><Download className="w-4 h-4 mr-2" /> Download Export</>
-             )}
-           </button>
+               {/* BUTTONS */}
+               <div className="flex gap-4 pt-4">
+                  <Button variant="ghost" onClick={onClose} className="h-14 flex-1 text-gray-400 font-bold hover:bg-white/5">Cancel</Button>
+                  <Button 
+                    onClick={onExport}
+                    className="h-14 flex-[1.5] bg-blue-600 hover:bg-blue-500 text-white font-black shadow-lg shadow-blue-600/30"
+                  >
+                    {format === 'clipboard' ? (
+                       <><Copy className="mr-2 w-5 h-5" /> Copy Emails</>
+                    ) : (
+                       <><Download className="mr-2 w-5 h-5" /> Download {format.toUpperCase()}</>
+                    )}
+                  </Button>
+               </div>
+            </div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   )
 }
